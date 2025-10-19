@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phone System Notification Center</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        
+        body {
+            background: #000;
+            color: white;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* PHONE MOCKUP */
+        .phone {
+            width: 375px;
+            height: 812px;
+            background: #000;
+            margin: 20px auto;
+            border-radius: 40px;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid #333;
+        }
+
+        /* STATUS BAR */
+        .status-bar {
+            height: 44px;
+            background: #000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            font-size: 15px;
+            font-weight: 600;
+            position: relative;
+            z-index: 1000;
+        }
+
+        .notification-dot {
+            width: 6px;
+            height: 6px;
+            background: #ff453a;
+            border-radius: 50%;
+            position: absolute;
+            top: 12px;
+            right: 70px;
+        }
+
+        /* HOME SCREEN */
+        .home-screen {
+            background: linear-gradient(135deg, #1c1c1e, #2c2c2e);
+            height: 100%;
+            padding-top: 44px;
+        }
+
+        .app-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .app-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .app-icon:hover {
+            transform: scale(1.1);
+        }
+
+        .app-label {
+            text-align: center;
+            font-size: 12px;
+            margin-top: 5px;
+            color: #fff;
+        }
+
+        /* NOTIFICATION CENTER - HIDDEN BY DEFAULT */
+        .notification-center {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(50px);
+            z-index: 2000;
+            transform: translateY(-100%);
+            transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .notification-center.open {
+            transform: translateY(0);
+        }
+
+        /* NOTIFICATION CENTER CONTENT */
+        .nc-header {
+            height: 44px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .nc-title {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .nc-actions {
+            display: flex;
+            gap: 15px;
+        }
+
+        .nc-action-btn {
+            background: none;
+            border: none;
+            color: #0a84ff;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        /* NOTIFICATION GROUPS */
+        .notification-groups {
+            padding: 20px;
+            overflow-y: auto;
+            height: calc(100% - 44px);
+        }
+
+        .notification-group {
+            margin-bottom: 25px;
+        }
+
+        .group-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 0 10px;
+        }
+
+        .group-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .group-manage {
+            color: #0a84ff;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .notification-item {
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+            border-left: 4px solid;
+        }
+
+        .notification-item:hover {
+            background: rgba(255,255,255,0.15);
+        }
+
+        .app-icon-small {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .notification-content {
+            flex: 1;
+        }
+
+        .notification-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 4px;
+        }
+
+        .app-name {
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .notification-time {
+            font-size: 13px;
+            color: #8e8e93;
+        }
+
+        .notification-message {
+            font-size: 15px;
+            color: #ffffff;
+            line-height: 1.4;
+            margin-bottom: 5px;
+        }
+
+        .notification-context {
+            font-size: 14px;
+            color: #8e8e93;
+        }
+
+        /* APP SPECIFIC COLORS */
+        .whatsapp { border-left-color: #25d366; background: rgba(37, 211, 102, 0.1); }
+        .messenger { border-left-color: #0084ff; background: rgba(0, 132, 255, 0.1); }
+        .instagram { border-left-color: #e4405f; background: rgba(228, 64, 95, 0.1); }
+        .gmail { border-left-color: #ea4335; background: rgba(234, 67, 53, 0.1); }
+        .youtube { border-left-color: #ff0000; background: rgba(255, 0, 0, 0.1); }
+        .smarttendance { border-left-color: #3366cc; background: rgba(51, 102, 204, 0.1); }
+        .system { border-left-color: #8e8e93; background: rgba(142, 142, 147, 0.1); }
+
+        /* SWIPE INDICATOR */
+        .swipe-indicator {
+            position: absolute;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            z-index: 1500;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+
+        /* CONTROL PANEL */
+        .control-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.9);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid #333;
+            z-index: 3000;
+        }
+
+        .control-title {
+            color: white;
+            margin-bottom: 15px;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .control-btn {
+            background: #3366cc;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            display: block;
+            width: 100%;
+        }
+
+        .control-btn:hover {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <!-- CONTROL PANEL -->
+    <div class="control-panel">
+        <div class="control-title">Send Notifications</div>
+        <button class="control-btn" onclick="sendNotification('whatsapp')">💚 WhatsApp</button>
+        <button class="control-btn" onclick="sendNotification('messenger')">💙 Messenger</button>
+        <button class="control-btn" onclick="sendNotification('instagram')">🌈 Instagram</button>
+        <button class="control-btn" onclick="sendNotification('gmail')">📧 Gmail</button>
+        <button class="control-btn" onclick="sendNotification('youtube')">📺 YouTube</button>
+        <button class="control-btn" onclick="sendNotification('smarttendance')">🎓 SmartTendance</button>
+        <button class="control-btn" onclick="sendMultipleNotifications()">🔢 Multiple Apps</button>
+        <button class="control-btn" onclick="clearAllNotifications()">🗑️ Clear All</button>
+    </div>
+
+    <!-- PHONE MOCKUP -->
+    <div class="phone">
+        <!-- STATUS BAR -->
+        <div class="status-bar">
+            <div>12:30</div>
+            <div>📶 🔋 85%</div>
+            <div class="notification-dot" id="notificationDot" style="display: none;"></div>
+        </div>
+
+        <!-- HOME SCREEN -->
+        <div class="home-screen">
+            <div class="app-grid">
+                <div>
+                    <div class="app-icon" style="background: #25d366;">💚</div>
+                    <div class="app-label">WhatsApp</div>
+                </div>
+                <div>
+                    <div class="app-icon" style="background: #0084ff;">💙</div>
+                    <div class="app-label">Messenger</div>
+                </div>
+                <div>
+                    <div class="app-icon" style="background: #e4405f;">🌈</div>
+                    <div class="app-label">Instagram</div>
+                </div>
+                <div>
+                    <div class="app-icon" style="background: #3366cc;">🎓</div>
+                    <div class="app-label">SmartTendance</div>
+                </div>
+                <div>
+                    <div class="app-icon" style="background: #ea4335;">📧</div>
+                    <div class="app-label">Gmail</div>
+                </div>
+                <div>
+                    <div class="app-icon" style="background: #ff0000;">📺</div>
+                    <div class="app-label">YouTube</div>
+                </div>
+                <div>
+                    <div class="app-icon" style="background: #5856d6;">📞</div>
+                    <div class="app-label">Phone</div>
+                </div>
+                <div>
+                    <div class="app-icon" style="background: #34c759;">✉️</div>
+                    <div class="app-label">Messages</div>
+                </div>
+            </div>
+
+            <!-- SWIPE INDICATOR -->
+            <div class="swipe-indicator" id="swipeIndicator">
+                ⬇️ Swipe down for notifications
+            </div>
+        </div>
+
+        <!-- NOTIFICATION CENTER -->
+        <div class="notification-center" id="notificationCenter">
+            <div class="nc-header">
+                <div class="nc-title">Notification Center</div>
+                <div class="nc-actions">
+                    <button class="nc-action-btn" onclick="clearAllNotifications()">Clear All</button>
+                    <button class="nc-action-btn" onclick="closeNotificationCenter()">Done</button>
+                </div>
+            </div>
+            <div class="notification-groups" id="notificationGroups">
+                <!-- Notifications from ALL apps will appear here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class SystemNotificationCenter {
+            constructor() {
+                this.notifications = [];
+                this.centerOpen = false;
+                this.setupSwipeDetection();
+                this.loadFromStorage();
+                this.updateUI();
+            }
+
+            addNotification(app, title, message, context = "") {
+                const notification = {
+                    id: 'sys_notif_' + Date.now(),
+                    app,
+                    title,
+                    message,
+                    context,
+                    timestamp: new Date(),
+                    read: false
+                };
+
+                this.notifications.unshift(notification);
+                this.saveToStorage();
+                this.updateUI();
+                
+                // Show notification dot
+                document.getElementById('notificationDot').style.display = 'block';
+                
+                return notification.id;
+            }
+
+            openNotificationCenter() {
+                const center = document.getElementById('notificationCenter');
+                center.classList.add('open');
+                this.centerOpen = true;
+                
+                // Hide swipe indicator
+                document.getElementById('swipeIndicator').style.display = 'none';
+                
+                // Mark all as read when center opens
+                this.markAllAsRead();
+            }
+
+            closeNotificationCenter() {
+                const center = document.getElementById('notificationCenter');
+                center.classList.remove('open');
+                this.centerOpen = false;
+            }
+
+            markAllAsRead() {
+                this.notifications.forEach(notification => {
+                    notification.read = true;
+                });
+                this.updateUI();
+            }
+
+            clearAllNotifications() {
+                this.notifications = [];
+                this.saveToStorage();
+                this.updateUI();
+                this.closeNotificationCenter();
+                document.getElementById('notificationDot').style.display = 'none';
+            }
+
+            setupSwipeDetection() {
+                let startY = 0;
+
+                document.addEventListener('touchstart', (e) => {
+                    startY = e.touches[0].clientY;
+                });
+
+                document.addEventListener('touchmove', (e) => {
+                    if (!this.centerOpen && startY < 100) {
+                        const currentY = e.touches[0].clientY;
+                        const diff = currentY - startY;
+                        
+                        if (diff > 80) {
+                            this.openNotificationCenter();
+                        }
+                    }
+                });
+
+                // Mouse support for desktop
+                document.addEventListener('mousedown', (e) => {
+                    if (e.clientY < 100) {
+                        this.openNotificationCenter();
+                    }
+                });
+            }
+
+            updateUI() {
+                this.renderNotificationGroups();
+            }
+
+            renderNotificationGroups() {
+                const container = document.getElementById('notificationGroups');
+                
+                if (this.notifications.length === 0) {
+                    container.innerHTML = `
+                        <div style="text-align: center; padding: 100px 20px; color: #8e8e93;">
+                            <div style="font-size: 64px; margin-bottom: 20px;">🔔</div>
+                            <div style="font-size: 18px; font-weight: 600;">No Notifications</div>
+                            <div style="font-size: 14px; margin-top: 8px;">Notifications from apps will appear here</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // Group notifications by app
+                const groups = {};
+                this.notifications.forEach(notif => {
+                    if (!groups[notif.app]) {
+                        groups[notif.app] = [];
+                    }
+                    groups[notif.app].push(notif);
+                });
+
+                container.innerHTML = '';
+
+                Object.entries(groups).forEach(([app, notifications]) => {
+                    const groupEl = document.createElement('div');
+                    groupEl.className = 'notification-group';
+
+                    let appName = 'App';
+                    let appIcon = '📱';
+
+                    switch(app) {
+                        case 'whatsapp': 
+                            appName = 'WhatsApp'; 
+                            appIcon = '💚';
+                            break;
+                        case 'messenger': 
+                            appName = 'Messenger'; 
+                            appIcon = '💙';
+                            break;
+                        case 'instagram': 
+                            appName = 'Instagram'; 
+                            appIcon = '🌈';
+                            break;
+                        case 'gmail': 
+                            appName = 'Gmail'; 
+                            appIcon = '📧';
+                            break;
+                        case 'youtube': 
+                            appName = 'YouTube'; 
+                            appIcon = '📺';
+                            break;
+                        case 'smarttendance': 
+                            appName = 'SmartTendance'; 
+                            appIcon = '🎓';
+                            break;
+                        default: 
+                            appName = 'System'; 
+                            appIcon = '⚙️';
+                    }
+
+                    groupEl.innerHTML = `
+                        <div class="group-header">
+                            <div class="group-title">${appName}</div>
+                            <div class="group-manage">Manage</div>
+                        </div>
+                    `;
+
+                    notifications.forEach(notification => {
+                        const notifEl = document.createElement('div');
+                        notifEl.className = `notification-item ${notification.app}`;
+                        notifEl.innerHTML = `
+                            <div class="app-icon-small" style="background: ${this.getAppColor(notification.app)}">
+                                ${appIcon}
+                            </div>
+                            <div class="notification-content">
+                                <div class="notification-header">
+                                    <div class="app-name">${appName}</div>
+                                    <div class="notification-time">${this.formatTime(notification.timestamp)}</div>
+                                </div>
+                                <div class="notification-message">${notification.message}</div>
+                                <div class="notification-context">${notification.context}</div>
+                            </div>
+                        `;
+                        groupEl.appendChild(notifEl);
+                    });
+
+                    container.appendChild(groupEl);
+                });
+            }
+
+            getAppColor(app) {
+                const colors = {
+                    'whatsapp': '#25d366',
+                    'messenger': '#0084ff',
+                    'instagram': '#e4405f',
+                    'gmail': '#ea4335',
+                    'youtube': '#ff0000',
+                    'smarttendance': '#3366cc',
+                    'system': '#8e8e93'
+                };
+                return colors[app] || '#8e8e93';
+            }
+
+            formatTime(date) {
+                const now = new Date();
+                const diffMs = now - date;
+                const diffMins = Math.floor(diffMs / 60000);
+                const diffHours = Math.floor(diffMs / 3600000);
+                
+                if (diffMins < 1) return 'now';
+                if (diffMins < 60) return `${diffMins}m ago`;
+                if (diffHours < 24) return `${diffHours}h ago`;
+                
+                return date.toLocaleDateString();
+            }
+
+            saveToStorage() {
+                localStorage.setItem('systemNotifications', JSON.stringify(this.notifications));
+            }
+
+            loadFromStorage() {
+                const saved = localStorage.getItem('systemNotifications');
+                if (saved) {
+                    this.notifications = JSON.parse(saved).map(n => ({
+                        ...n,
+                        timestamp: new Date(n.timestamp)
+                    }));
+                }
+            }
+        }
+
+        // Initialize system notification center
+        const systemNC = new SystemNotificationCenter();
+
+        // Demo functions
+        function sendNotification(app) {
+            const notifications = {
+                whatsapp: {
+                    title: 'John Doe',
+                    message: 'Hey! Are we still meeting for lunch today? 🍕',
+                    context: 'WhatsApp • 2m ago'
+                },
+                messenger: {
+                    title: 'Sarah Smith',
+                    message: 'You: Sounds good! 👌\nSarah: Great! See you then 😊',
+                    context: 'Messenger • 5m ago'
+                },
+                instagram: {
+                    title: 'jessica_writes',
+                    message: 'Loved your recent post! The photography is amazing ✨',
+                    context: 'Instagram • 10m ago'
+                },
+                gmail: {
+                    title: 'Google',
+                    message: 'Security alert: New sign-in from Chrome on Windows',
+                    context: 'Gmail • 15m ago'
+                },
+                youtube: {
+                    title: 'Tech Channel',
+                    message: 'New video: iPhone 15 Pro Max Review - Worth the Upgrade?',
+                    context: 'YouTube • 1h ago'
+                },
+                smarttendance: {
+                    title: 'Attendance Recorded',
+                    message: 'Your attendance for Computer Science 101 has been recorded successfully! ✅',
+                    context: 'SmartTendance • just now'
+                }
+            };
+
+            systemNC.addNotification(
+                app,
+                notifications[app].title,
+                notifications[app].message,
+                notifications[app].context
+            );
+        }
+
+        function sendMultipleNotifications() {
+            setTimeout(() => sendNotification('whatsapp'), 100);
+            setTimeout(() => sendNotification('messenger'), 300);
+            setTimeout(() => sendNotification('instagram'), 500);
+            setTimeout(() => sendNotification('gmail'), 700);
+            setTimeout(() => sendNotification('smarttendance'), 900);
+        }
+
+        function clearAllNotifications() {
+            systemNC.clearAllNotifications();
+        }
+
+        function closeNotificationCenter() {
+            systemNC.closeNotificationCenter();
+        }
+
+        // Add sample notifications on load
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(() => {
+                systemNC.addNotification(
+                    'smarttendance',
+                    'Welcome!',
+                    'This is the system notification center where ALL app notifications appear',
+                    'SmartTendance • just now'
+                );
+            }, 1000);
+        });
+
+        // Close notification center when clicking outside
+        document.addEventListener('click', function(event) {
+            const center = document.getElementById('notificationCenter');
+            if (systemNC.centerOpen && !center.contains(event.target) && event.clientY > 200) {
+                systemNC.closeNotificationCenter();
+            }
+        });
+    </script>
+</body>
+</html>
